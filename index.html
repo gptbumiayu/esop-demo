@@ -136,6 +136,10 @@
     .card-header:has(#btnUpdate)>:first-child{flex:1 1 100%;min-width:0}
     #app[data-tab=dashboard] #tbody td:last-child .btn{display:block;width:100%;margin:0 0 4px}
     #app[data-tab=dashboard] #tbody td:last-child .hanya-daftar{display:none}
+    #loginBox .form-control::placeholder{color:#b9aed0;opacity:1}
+    #loginBox .form-text{color:#c9bfdc;font-size:.75rem}
+    #loginBox .wajib{color:#ffb4ab}
+    #loginBox{overflow-y:auto}
   </style>
   <script>/**
  * @licstart The following is the entire license notice for the
@@ -198,7 +202,10 @@
       <div id="loginError" class="alert alert-danger d-none"></div>
       <button id="btnLogin" class="btn btn-primary w-100">Masuk</button>
     </form>
-    <p class="text-center small mt-3 mb-0">Belum punya akun? Hubungi Admin.</p>
+    <button type="button" class="btn btn-link btn-sm w-100 mt-2 text-light" id="keDaftar">Belum punya akun? Daftar dengan email</button>
+    <div id="boxDaftar" hidden><p class="small mb-3"><b>Daftar akun baru.</b> Semua isian bertanda <span class="wajib">*</span> wajib diisi. Setelah verifikasi, akun menunggu persetujuan Admin.</p><form id="formDaftar"><div class="mb-3"><label class="form-label small fw-semibold mb-0" for="d_email">Email <span class="wajib">*</span></label><input id="d_email" aria-describedby="b_email" class="form-control" name="email" type="email" placeholder="nama@perusahaan.co.id"  required><div class="form-text" id="b_email">Email aktif, karena kode verifikasi dikirim ke sini.</div></div><div class="mb-3"><label class="form-label small fw-semibold mb-0" for="d_nama">Nama lengkap <span class="wajib">*</span></label><input id="d_nama" aria-describedby="b_nama" class="form-control" name="nama" type="text" placeholder="Contoh: Budi Santoso" maxlength="80" required><div class="form-text" id="b_nama">Sesuai nama di kantor.</div></div><div class="mb-3"><label class="form-label small fw-semibold mb-0" for="d_divisi">Divisi <span class="wajib">*</span></label><input id="d_divisi" aria-describedby="b_divisi" class="form-control" name="divisi" type="text" placeholder="Contoh: HRD, IT, Finance" maxlength="60" required><div class="form-text" id="b_divisi">Bagian tempat Anda bekerja.</div></div><div class="mb-3"><label class="form-label small fw-semibold mb-0" for="d_password">Buat password <span class="wajib">*</span></label><input id="d_password" aria-describedby="b_password" class="form-control" name="password" type="password" placeholder="Minimal 8 karakter" minlength="8" autocomplete="new-password" required><div class="form-text" id="b_password">Jangan pakai password email Anda.</div></div><button class="btn btn-primary w-100">Kirim Kode ke Email</button></form>
+    <form id="formKode" hidden><div class="mb-3"><label class="form-label small fw-semibold mb-0" for="d_kode">Kode verifikasi <span class="wajib">*</span></label><input id="d_kode" aria-describedby="b_kode" class="form-control" name="kode" type="text" placeholder="6 digit" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required><div class="form-text" id="b_kode">Cek kotak masuk atau folder Spam. Berlaku 10 menit.</div></div><button class="btn btn-primary w-100">Verifikasi &amp; Daftar</button></form>
+    <button type="button" class="btn btn-link btn-sm w-100 mt-2 text-light" id="keLogin">Kembali ke Login</button></div>
   </div>
 </div>
 
@@ -691,10 +698,13 @@ function login(email, password) {
   const user = sheetToObjects_('Users').find(u => u.email === email);
   
   // Pesan error dibuat umum agar tidak ketahuan email mana yang terdaftar
-  if (!user || String(user.is_active).toUpperCase() !== 'TRUE') salah();
+  if (!user) salah();
   
   const hashInput = hashPassword(password, user.salt);
   if (!timingSafeEqual(hashInput, user.password_hash)) salah();
+  const aktif = String(user.is_active).toUpperCase();
+  if (aktif === 'PENDING') throw new Error('Akun Anda masih menunggu persetujuan Admin');
+  if (aktif !== 'TRUE') salah();
   cache.remove(kunciGagal);
   
   const token = Utilities.getUuid() + Utilities.getUuid();
@@ -867,7 +877,7 @@ function getFilePreview(token, regulationId) {
 function getUsers(token) {
   if (requireLogin(token).role !== 'Admin') throw new Error('Hanya Admin');
   // Hanya kolom aman: hash dan salt tidak pernah dikirim ke browser
-  return sheetToObjects_('Users').map(u => ({ email: u.email, nama: u.nama, role: u.role, divisi: u.divisi }));
+  return sheetToObjects_('Users').map(u => ({ email: u.email, nama: u.nama, role: u.role, divisi: u.divisi, menunggu: String(u.is_active).toUpperCase() === 'PENDING' }));
 }
 
 function getRiwayat(token, id) {
@@ -951,18 +961,103 @@ function editRegulation(token, form) {
   return { pesan: 'Peraturan berhasil diperbarui', data: daftarUntuk_(user) };
 }
 
-  return { doPost: typeof doPost === 'function' ? doPost : null, doGet: typeof doGet === 'function' ? doGet : null, setup: typeof setup === 'function' ? setup : null, createUserInternal_: typeof createUserInternal_ === 'function' ? createUserInternal_ : null, login: typeof login === 'function' ? login : null, logout: typeof logout === 'function' ? logout : null, createUser: typeof createUser === 'function' ? createUser : null, resetPassword: typeof resetPassword === 'function' ? resetPassword : null, getRegulations: typeof getRegulations === 'function' ? getRegulations : null, addRegulation: typeof addRegulation === 'function' ? addRegulation : null, updateStatus: typeof updateStatus === 'function' ? updateStatus : null, getFilePreview: typeof getFilePreview === 'function' ? getFilePreview : null, getUsers: typeof getUsers === 'function' ? getUsers : null, getRiwayat: typeof getRiwayat === 'function' ? getRiwayat : null, hapusRegulation: typeof hapusRegulation === 'function' ? hapusRegulation : null, pulihkanRegulation: typeof pulihkanRegulation === 'function' ? pulihkanRegulation : null, editRegulation: typeof editRegulation === 'function' ? editRegulation : null,
+// ===== PENDAFTARAN MANDIRI: kode ke email, lalu persetujuan Admin =====
+// Opsional: isi Script Property DOMAIN_EMAIL (mis. perusahaan.co.id) untuk membatasi email
+function mintaKode(d) {
+  const email = String(d.email || '').toLowerCase().trim();
+  const nama = String(d.nama || '').trim(), divisi = String(d.divisi || '').trim();
+  if (!/^[a-z0-9][^\s@]*@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Format email tidak valid');
+  if (!nama || !divisi || nama.length > 80 || divisi.length > 60) throw new Error('Nama dan divisi wajib diisi');
+  if (String(d.password || '').length < 8) throw new Error('Password minimal 8 karakter');
+  const domain = PropertiesService.getScriptProperties().getProperty('DOMAIN_EMAIL');
+  if (domain && !email.endsWith('@' + domain.toLowerCase())) throw new Error('Gunakan email @' + domain);
+
+  const cache = CacheService.getScriptCache();
+  kunci_(() => {
+    // Batasi agar kuota email tidak bisa dihabiskan orang iseng
+    const total = Number(cache.get('daftar_total') || 0);
+    if (cache.get('jeda_' + email) || total >= 30) throw new Error('Terlalu banyak permintaan, coba lagi nanti');
+    cache.put('jeda_' + email, '1', 60);
+    cache.put('daftar_total', String(total + 1), 3600);
+  });
+  const pesan = 'Kode dikirim ke ' + email + '. Berlaku 10 menit';
+  if (sheetToObjects_('Users').some(u => u.email === email)) {
+    MailApp.sendEmail(email, 'Pendaftaran e-SOP', 'Email ini sudah terdaftar. Silakan login atau minta Admin mereset password.');
+    return pesan;
+  }
+  const kode = ('00000' + (parseInt(Utilities.getUuid().replace(/-/g, '').slice(0, 8), 16) % 1000000)).slice(-6);
+  const salt = generateSalt();
+  cache.put('otp_' + email, JSON.stringify({ kode, salt, hash: hashPassword(d.password, salt), nama, divisi, coba: 0 }), 600);
+  MailApp.sendEmail(email, 'Kode pendaftaran e-SOP', 'Kode pendaftaran Anda: ' + kode + '\nBerlaku 10 menit. Abaikan jika Anda tidak mendaftar.');
+  return pesan;
+}
+
+function daftarAkun(email, kode) {
+  email = String(email || '').toLowerCase().trim();
+  return kunci_(() => {
+    const cache = CacheService.getScriptCache();
+    const p = JSON.parse(cache.get('otp_' + email) || 'null');
+    if (!p || p.coba >= 5) throw new Error('Kode kedaluwarsa, minta kode baru');
+    if (String(kode).trim() !== p.kode) {
+      p.coba++;
+      cache.put('otp_' + email, JSON.stringify(p), 600);
+      throw new Error('Kode salah');
+    }
+    cache.remove('otp_' + email);
+    if (sheetToObjects_('Users').some(u => u.email === email)) throw new Error('Email sudah terdaftar');
+    // Pendaftar selalu Viewer dan belum aktif
+    getSheet_('Users').appendRow([email, p.nama, 'Viewer', p.divisi, 'PENDING', p.salt, p.hash].map(aman_));
+    return 'Pendaftaran berhasil. Tunggu persetujuan Admin sebelum login';
+  });
+}
+
+function setujuiUser(token, email, setuju) {
+  if (requireLogin(token).role !== 'Admin') throw new Error('Hanya Admin');
+  return kunci_(() => {
+    const sheet = getSheet_('Users'), data = sheet.getDataRange().getValues();
+    const i = data.findIndex((r, n) => n > 0 && r[0] === email && String(r[4]).toUpperCase() === 'PENDING');
+    if (i < 0) throw new Error('Pendaftaran tidak ditemukan, muat ulang');
+    if (setuju) sheet.getRange(i + 1, 5).setValue(true);
+    else sheet.deleteRow(i + 1);
+    return setuju ? email + ' disetujui sebagai Viewer' : 'Pendaftaran ' + email + ' ditolak';
+  });
+}
+
+// ===== REST API untuk frontend GitHub Pages (PWA) =====
+// Hanya fungsi di daftar ini yang bisa dipanggil
+function doPost(e) {
+  const api = { login, logout, mintaKode, daftarAkun, setujuiUser, getRegulations, addRegulation, updateStatus, editRegulation,
+    hapusRegulation, pulihkanRegulation, getFilePreview, createUser, resetPassword, getUsers, getRiwayat };
+  let hasil;
+  try {
+    const req = JSON.parse(e.postData.contents);
+    if (!Object.prototype.hasOwnProperty.call(api, req.fn)) throw new Error('Aksi tidak dikenal');
+    hasil = { ok: true, data: api[req.fn].apply(null, req.args || []) };
+  } catch (err) {
+    hasil = { ok: false, error: err.message };
+  }
+  return ContentService.createTextOutput(JSON.stringify(hasil)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// Jalankan SEKALI dari editor untuk memberi izin kirim email
+function izinkanEmail() {
+  ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
+  console.log('Izin email aktif. Sisa kuota hari ini: ' + MailApp.getRemainingDailyQuota());
+}
+
+  return { doPost: typeof doPost === 'function' ? doPost : null, doGet: typeof doGet === 'function' ? doGet : null, setup: typeof setup === 'function' ? setup : null, createUserInternal_: typeof createUserInternal_ === 'function' ? createUserInternal_ : null, login: typeof login === 'function' ? login : null, logout: typeof logout === 'function' ? logout : null, createUser: typeof createUser === 'function' ? createUser : null, resetPassword: typeof resetPassword === 'function' ? resetPassword : null, getRegulations: typeof getRegulations === 'function' ? getRegulations : null, addRegulation: typeof addRegulation === 'function' ? addRegulation : null, updateStatus: typeof updateStatus === 'function' ? updateStatus : null, getFilePreview: typeof getFilePreview === 'function' ? getFilePreview : null, getUsers: typeof getUsers === 'function' ? getUsers : null, getRiwayat: typeof getRiwayat === 'function' ? getRiwayat : null, hapusRegulation: typeof hapusRegulation === 'function' ? hapusRegulation : null, pulihkanRegulation: typeof pulihkanRegulation === 'function' ? pulihkanRegulation : null, editRegulation: typeof editRegulation === 'function' ? editRegulation : null, mintaKode: typeof mintaKode === 'function' ? mintaKode : null, daftarAkun: typeof daftarAkun === 'function' ? daftarAkun : null, setujuiUser: typeof setujuiUser === 'function' ? setujuiUser : null,
     reset: function () {  } };
 };
 </script><script>// Mode demo: code.gs asli dijalankan di browser di atas simulator GAS
 (function () {
-  const KUNCI = 'esop_demo_db_v1', SANDI = 'Demo1234!';
+  const KUNCI = 'esop_demo_db_v2', SANDI = 'Demo1234!';
   const AKUN = [['Admin', 'admin@demo.id', 'Budi Santoso', 'HRD'], ['SPV', 'spv@demo.id', 'Dewi Lestari', 'IT'], ['Viewer', 'viewer@demo.id', 'Siti Rahma', 'Operasional']];
   let simpanan = null;
   try { simpanan = JSON.parse(localStorage.getItem(KUNCI)); } catch (e) {}
   const env = GasSim.buatLingkungan({ keadaan: simpanan || undefined });
   const G = env.G, S = env.S;
   G.SpreadsheetApp.flush = () => {};
+  G.MailApp = { sendEmail: (ke, subjek, isi) => setTimeout(() => alert('[Simulasi email ke ' + ke + ']\n' + isi), 300) };
   // Lengkapi simulator: Sheet.appendRow
   const semu = G.SpreadsheetApp.create('semu'), Lembar = Object.getPrototypeOf(semu.getSheetByName('Sheet1'));
   Lembar.appendRow = Lembar.appendRow || function (r) { this.getRange(this.getLastRow() + 1, 1, 1, r.length).setValues([r]); return this; };
@@ -1052,6 +1147,19 @@ function editRegulation(token, form) {
   pita.querySelector('button').onclick = reset;
   document.querySelector('.konten').append(pita);
 })();
+</script>
+<script>
+// Di luar Apps Script (GitHub Pages): panggilan diteruskan ke REST API lewat fetch
+if (!(window.google && google.script)) {
+  const buat = (ok, gagal) => new Proxy({}, { get: (_, fn) =>
+    fn === 'withSuccessHandler' ? f => buat(f, gagal) :
+    fn === 'withFailureHandler' ? f => buat(ok, f) :
+    (...args) => fetch(window.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }) })
+      .then(r => r.json())
+      .catch(() => ({ ok: false, error: 'Tidak bisa terhubung ke server. Periksa internet dan API_URL' }))
+      .then(r => r.ok ? ok && ok(r.data) : gagal && gagal(new Error(r.error))) });
+  window.google = { script: { get run() { return buat(); } } };
+}
 </script>
 <script>
 let allData = [];
@@ -1611,6 +1719,34 @@ document.addEventListener('click', e => {
   bukaTab(a.getAttribute('href').slice(1));
 }, true);
 
+// ===== PENDAFTARAN EMAIL =====
+(() => {
+  const el = id => document.getElementById(id);
+  let email = '';
+  const tampil = daftar => {
+    el('boxDaftar').hidden = !daftar;
+    el('formLogin').hidden = el('keDaftar').hidden = daftar;
+    el('formDaftar').hidden = false;
+    el('formKode').hidden = true;
+  };
+  el('keDaftar').onclick = () => tampil(true);
+  el('keLogin').onclick = () => tampil(false);
+  const kirim = (form, aksi, sukses) => form.addEventListener('submit', e => {
+    e.preventDefault();
+    const btn = form.querySelector('button'), d = Object.fromEntries(new FormData(form));
+    btn.disabled = true;
+    aksi(d).then(pesan => { alert(pesan); sukses(d); }).catch(err => alert(err.message)).finally(() => btn.disabled = false);
+  });
+  kirim(el('formDaftar'), d => panggil('mintaKode', d), d => { email = d.email; el('formDaftar').hidden = true; el('formKode').hidden = false; });
+  kirim(el('formKode'), d => panggil('daftarAkun', email, d.kode), () => { el('formDaftar').reset(); el('formKode').reset(); tampil(false); });
+  el('tbodyUser').addEventListener('click', e => {
+    const b = e.target.closest('[data-akun]');
+    if (!b) return;
+    b.disabled = true;
+    panggil('setujuiUser', token, b.dataset.akun, !!b.dataset.setuju).then(p => { alert(p); muatUser(); }).catch(galat);
+  });
+})();
+
 // ===== NAVIGASI & LABEL FORM =====
 function bukaTab(t) {
   document.getElementById('app').dataset.tab = t;
@@ -1624,7 +1760,7 @@ document.getElementById('tbody').addEventListener('click', e => { const tr = e.t
   if (tr && !e.target.closest('.aksi-status') && document.getElementById('app').dataset.tab === 'daftar') bukaDetail(tr.dataset.id); });
 function muatUser() {
   panggil('getUsers', token).then(list => {
-    document.getElementById('tbodyUser').innerHTML = list.map(u => `<tr><td>${esc(u.nama)}</td><td class="kode">${esc(u.email)}</td><td><span class="badge bg-secondary">${esc(u.role)}</span></td><td>${esc(u.divisi)}</td><td><button class="btn btn-sm btn-warning" data-email="${esc(u.email)}">Reset</button></td></tr>`).join('');
+    document.getElementById('tbodyUser').innerHTML = list.map(u => `<tr><td>${esc(u.nama)}</td><td class="kode">${esc(u.email)}</td><td><span class="badge bg-secondary">${esc(u.role)}</span></td><td>${esc(u.divisi)}</td><td>${u.menunggu ? `<button class="btn btn-sm btn-success me-1" data-setuju="1" data-akun="${esc(u.email)}">Setujui</button><button class="btn btn-sm btn-light border" data-setuju="" data-akun="${esc(u.email)}">Tolak</button>` : `<button class="btn btn-sm btn-warning" data-email="${esc(u.email)}">Reset</button>`}</td></tr>`).join('');
   }).catch(galat);
 }
 document.getElementById('tbodyUser').addEventListener('click', e => {
